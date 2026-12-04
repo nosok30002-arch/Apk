@@ -32,4 +32,5 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "v${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk --title "Куки-Расписание #${{ github.run_number }}" --notes "Debug APK"
+        run: |
+          gh release create "v${{ github.run_number }}-${{ github.run_attempt }}" app/build/outputs/apk/debug/app-debug.apk --title "Куки-Расписание v${{ github.run_number }}" --notes "Debug APK"
