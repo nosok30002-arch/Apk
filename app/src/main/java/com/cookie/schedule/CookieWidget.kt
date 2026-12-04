@@ -33,6 +33,8 @@ class CookieWidget : AppWidgetProvider() {
     companion object {
         const val TICK = "com.cookie.schedule.TICK"
         private val LINES = intArrayOf(R.id.l1, R.id.l2, R.id.l3, R.id.l4, R.id.l5)
+        private val TEXTS = intArrayOf(R.id.head, R.id.main, R.id.sub) + LINES
+        private val LAYOUTS = intArrayOf(R.layout.widget, R.layout.widget_f1, R.layout.widget_f2, R.layout.widget_f3)
 
         fun refreshAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
@@ -58,9 +60,14 @@ class CookieWidget : AppWidgetProvider() {
             val alpha = Store.getInt(ctx, "alpha", 100)
             val size = Store.getInt(ctx, "size", 18)
             val catOn = Store.getInt(ctx, "cat", 1) == 1
+            val restOn = Store.getInt(ctx, "rest", 1) == 1
+            val font = Store.getInt(ctx, "font", 0).coerceIn(0, 3)
+            val tcol = Store.TCOL[Store.getInt(ctx, "tcol", 0).coerceIn(0, 3)]
+            val radius = Store.getInt(ctx, "radius", 20)
+            val border = Store.getInt(ctx, "border", 1)
             val d = ctx.resources.displayMetrics.density
 
-            val rv = RemoteViews(ctx.packageName, R.layout.widget)
+            val rv = RemoteViews(ctx.packageName, LAYOUTS[font])
 
             var wp = (w * d).toInt().coerceAtLeast(100)
             var hp = (h * d).toInt().coerceAtLeast(100)
@@ -71,7 +78,7 @@ class CookieWidget : AppWidgetProvider() {
                 wp = (wp * f).toInt()
                 hp = (hp * f).toInt()
             }
-            rv.setImageViewBitmap(R.id.bg, Bg.make(wp, hp, theme, 20f * d * f))
+            rv.setImageViewBitmap(R.id.bg, Bg.make(wp, hp, theme, radius * d * f, border * d * f))
             rv.setInt(R.id.bg, "setImageAlpha", alpha * 255 / 100)
 
             val st = Store.state(ctx)
@@ -83,9 +90,10 @@ class CookieWidget : AppWidgetProvider() {
             rv.setTextViewTextSize(R.id.main, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
             rv.setTextViewText(R.id.sub, st.sub)
             rv.setViewVisibility(R.id.sub, if (showSub) View.VISIBLE else View.GONE)
+            TEXTS.forEach { rv.setTextColor(it, tcol) }
 
             val rem = h - 24 - (size + 8) - (if (showHead) 16 else 0) - (if (showSub) 16 else 0)
-            val n = (rem / 18).coerceIn(0, LINES.size)
+            val n = if (restOn) (rem / 18).coerceIn(0, LINES.size) else 0
             LINES.forEachIndexed { i, lid ->
                 val t = if (i < n) st.rest.getOrNull(i) else null
                 rv.setTextViewText(lid, t ?: "")

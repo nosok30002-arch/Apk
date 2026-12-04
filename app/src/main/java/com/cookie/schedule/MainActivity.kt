@@ -14,15 +14,17 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private var day = 1
-    private var names: MutableList<String> = mutableListOf()
+    private var lessons: MutableList<Lesson> = mutableListOf()
     private lateinit var adapter: BaseAdapter
     private val tabs = ArrayList<TextView>()
 
@@ -97,13 +99,14 @@ class MainActivity : Activity() {
         list.divider = ColorDrawable(Color.TRANSPARENT)
         list.dividerHeight = dp(8)
         adapter = object : BaseAdapter() {
-            override fun getCount() = names.size
-            override fun getItem(i: Int): Any = names[i]
+            override fun getCount() = lessons.size
+            override fun getItem(i: Int): Any = lessons[i]
             override fun getItemId(i: Int): Long = i.toLong()
             override fun getView(i: Int, v: View?, p: ViewGroup?): View {
-                val s = Store.fmt(Store.start(this@MainActivity, i))
-                val e = Store.fmt(Store.end(this@MainActivity, i))
-                val tv = pill("${i + 1}. ${names[i]}\n$s–$e", 0x22FFFFFF)
+                val l = lessons[i]
+                val sp = Store.spanOf(this@MainActivity, l, i)
+                val mark = if (l.s >= 0 || l.e >= 0) "  ✎" else ""
+                val tv = pill("${i + 1}. ${l.name}\n${Store.fmt(sp.s)}–${Store.fmt(sp.e)}$mark", 0x22FFFFFF)
                 tv.gravity = Gravity.START
                 tv.textSize = 16f
                 tv.setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -126,7 +129,7 @@ class MainActivity : Activity() {
     }
 
     private fun reload() {
-        names = Store.names(this, day)
+        lessons = Store.load(this, day)
         adapter.notifyDataSetChanged()
         tabs.forEachIndexed { i, t ->
             val sel = i + 1 == day
@@ -137,20 +140,65 @@ class MainActivity : Activity() {
     }
 
     private fun save() {
-        Store.setNames(this, day, names)
+        Store.save(this, day, lessons)
         reload()
     }
 
     private fun editLesson(i: Int) {
+        val l = lessons[i]
+        val sp = Store.spanOf(this, l, i)
+        var s = sp.s
+        var e = sp.e
+        var auto = l.s < 0 && l.e < 0
+
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(20), dp(8), dp(20), 0)
         val et = EditText(this)
-        et.setText(names[i])
-        AlertDialog.Builder(this).setTitle("${i + 1} урок").setView(et)
+        et.setText(l.name)
+        val sBtn = Button(this)
+        val eBtn = Button(this)
+        fun upd() {
+            sBtn.text = "Начало: ${Store.fmt(s)}"
+            eBtn.text = "Конец (до скольки): ${Store.fmt(e)}"
+        }
+        upd()
+        sBtn.setOnClickListener {
+            TimePickerDialog(this, { _, h, m ->
+                s = h * 60 + m
+                auto = false
+                upd()
+            }, s / 60, s % 60, true).show()
+        }
+        eBtn.setOnClickListener {
+            TimePickerDialog(this, { _, h, m ->
+                e = h * 60 + m
+                auto = false
+                upd()
+            }, e / 60, e % 60, true).show()
+        }
+        box.addView(et)
+        box.addView(sBtn)
+        box.addView(eBtn)
+
+        AlertDialog.Builder(this).setTitle("${i + 1} урок").setView(box)
             .setPositiveButton("Сохранить") { _, _ ->
-                names[i] = et.text.toString().trim().ifEmpty { "Окно" }
+                l.name = et.text.toString().trim().ifEmpty { "Окно" }
+                if (auto) {
+                    l.s = -1
+                    l.e = -1
+                } else {
+                    if (e <= s) {
+                        e = s + Store.getInt(this, "len", 45)
+                        Toast.makeText(this, "Конец был раньше начала, поправил", Toast.LENGTH_SHORT).show()
+                    }
+                    l.s = s
+                    l.e = e
+                }
                 save()
             }
             .setNeutralButton("Удалить") { _, _ ->
-                names.removeAt(i)
+                lessons.removeAt(i)
                 save()
             }
             .setNegativeButton("Отмена", null).show()
@@ -161,7 +209,7 @@ class MainActivity : Activity() {
         et.hint = "Например: Математика"
         AlertDialog.Builder(this).setTitle("Новый урок").setView(et)
             .setPositiveButton("Добавить") { _, _ ->
-                names.add(et.text.toString().trim().ifEmpty { "Окно" })
+                lessons.add(Lesson(et.text.toString().trim().ifEmpty { "Окно" }))
                 save()
             }
             .setNegativeButton("Отмена", null).show()
@@ -171,9 +219,10 @@ class MainActivity : Activity() {
         val items = arrayOf(
             "Начало 1 урока: ${Store.fmt(Store.start(this, 0))}",
             "Длина урока: ${Store.getInt(this, "len", 45)} мин",
-            "Перемена: ${Store.getInt(this, "brk", 10)} мин"
+            "Перемена: ${Store.getInt(this, "brk", 10)} мин",
+            "Сбросить свои времена уроков"
         )
-        AlertDialog.Builder(this).setTitle("Звонки (время МСК)").setItems(items) { _, i ->
+        AlertDialog.Builder(this).setTitle("Звонки по умолчанию (МСК)").setItems(items) { _, i ->
             when (i) {
                 0 -> {
                     val s = Store.start(this, 0)
@@ -183,7 +232,11 @@ class MainActivity : Activity() {
                     }, s / 60, s % 60, true).show()
                 }
                 1 -> askNum("Длина урока, мин", "len", 45)
-                else -> askNum("Перемена, мин", "brk", 10)
+                2 -> askNum("Перемена, мин", "brk", 10)
+                else -> {
+                    Store.resetTimes(this)
+                    bellsDone()
+                }
             }
         }.setNegativeButton("Закрыть", null).show()
     }

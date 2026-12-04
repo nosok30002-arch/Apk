@@ -19,7 +19,7 @@ object Bg {
         intArrayOf(0xFFFF6FD8.toInt(), 0xFFB04CE0.toInt(), 0xFF3813C2.toInt())
     )
 
-    fun make(w: Int, h: Int, theme: Int, radius: Float): Bitmap {
+    fun make(w: Int, h: Int, theme: Int, radius: Float, border: Float): Bitmap {
         val wf = w.toFloat()
         val hf = h.toFloat()
         val art = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -45,11 +45,14 @@ object Bg {
         val bp = Paint(Paint.ANTI_ALIAS_FLAG)
         bp.shader = BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         oc.drawRoundRect(RectF(0f, 0f, wf, hf), radius, radius, bp)
-        val st = Paint(Paint.ANTI_ALIAS_FLAG)
-        st.style = Paint.Style.STROKE
-        st.strokeWidth = 2f
-        st.color = 0x40FFFFFF
-        oc.drawRoundRect(RectF(1f, 1f, wf - 1f, hf - 1f), radius, radius, st)
+        if (border > 0f) {
+            val st = Paint(Paint.ANTI_ALIAS_FLAG)
+            st.style = Paint.Style.STROKE
+            st.strokeWidth = border
+            st.color = 0x66FFFFFF
+            val b = border / 2f
+            oc.drawRoundRect(RectF(b, b, wf - b, hf - b), radius, radius, st)
+        }
         return out
     }
 
