@@ -2,59 +2,86 @@ package com.cookie.schedule
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
+import java.util.TimeZone
 
-data class Ev(
-    val id: Long,
-    val title: String,
-    val date: String,
-    val time: String,
-    val icon: String,
-    val done: Boolean
-)
+class Now(val head: String, val main: String, val sub: String, val rest: List<String>)
 
 object Store {
-    val BG = intArrayOf(0xFFFFF3D6.toInt(), 0xFFE8B56B.toInt(), 0xFF6B4A3A.toInt(), 0xFFC9DDB0.toInt())
-    val FG = intArrayOf(0xFF5A3E2B.toInt(), 0xFF4A2C14.toInt(), 0xFFFFF1E0.toInt(), 0xFF3A4A2A.toInt())
-    val THEMES = listOf("Ваниль", "Карамель", "Какао", "Матча")
-    val MODES = listOf("Сегодня", "3 дня", "Неделя")
-    val DAYS = intArrayOf(1, 3, 7)
+    val THEMES = listOf("Закат", "Космос", "Океан", "Конфета")
+    val DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    val MSK: TimeZone = TimeZone.getTimeZone("Europe/Moscow")
 
     private fun p(c: Context) = c.getSharedPreferences("cookie", Context.MODE_PRIVATE)
     fun getInt(c: Context, k: String, d: Int): Int = p(c).getInt(k, d)
     fun putInt(c: Context, k: String, v: Int) = p(c).edit().putInt(k, v).apply()
 
-    fun events(c: Context): List<Ev> {
-        val a = JSONArray(p(c).getString("events", "[]")!!)
-        return (0 until a.length()).map { i ->
-            val o = a.getJSONObject(i)
-            Ev(
-                o.getLong("id"), o.getString("title"), o.getString("date"),
-                o.getString("time"), o.getString("icon"), o.getBoolean("done")
-            )
-        }.sortedWith(compareBy({ it.date }, { it.time }))
-    }
-
-    fun save(c: Context, list: List<Ev>) {
-        val a = JSONArray()
-        list.forEach {
-            a.put(
-                JSONObject().put("id", it.id).put("title", it.title).put("date", it.date)
-                    .put("time", it.time).put("icon", it.icon).put("done", it.done)
-            )
+    // day: 1 = Пн ... 7 = Вс
+    fun names(c: Context, day: Int): MutableList<String> {
+        if (!p(c).contains("d$day")) {
+            return if (day <= 5) mutableListOf("Математика", "Русский язык", "Литература", "Английский", "Физкультура")
+            else mutableListOf()
         }
-        p(c).edit().putString("events", a.toString()).apply()
+        val a = JSONArray(p(c).getString("d$day", "[]")!!)
+        return MutableList(a.length()) { a.getString(it) }
     }
 
-    fun upcoming(c: Context, days: Int): List<Ev> {
-        val f = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val cal = Calendar.getInstance()
-        val from = f.format(cal.time)
-        cal.add(Calendar.DAY_OF_MONTH, days - 1)
-        val to = f.format(cal.time)
-        return events(c).filter { !it.done && it.date >= from && it.date <= to }
+    fun setNames(c: Context, day: Int, l: List<String>) {
+        p(c).edit().putString("d$day", JSONArray(l).toString()).apply()
+    }
+
+    fun fmt(min: Int): String = String.format("%02d:%02d", (min / 60) % 24, min % 60)
+    fun start(c: Context, n: Int): Int = getInt(c, "start", 510) + n * (getInt(c, "len", 45) + getInt(c, "brk", 10))
+    fun end(c: Context, n: Int): Int = start(c, n) + getInt(c, "len", 45)
+
+    fun nowMsk(): Calendar = Calendar.getInstance(MSK)
+    fun dayOf(cal: Calendar): Int {
+        val d = cal.get(Calendar.DAY_OF_WEEK)
+        return if (d == Calendar.SUNDAY) 7 else d - 1
+    }
+    private fun minOf(cal: Calendar): Int = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+
+    fun state(c: Context): Now {
+        val cal = nowMsk()
+        val min = minOf(cal)
+        val nm = names(c, dayOf(cal))
+        if (nm.isEmpty()) return Now("Сегодня", "Уроков нет 🎉", "Отдыхаем!", emptyList())
+        fun line(i: Int) = "${i + 1}. ${fmt(start(c, i))} ${nm[i]}"
+        for (i in nm.indices) {
+            val s = start(c, i)
+            val e = end(c, i)
+            val rest = (i + 1 until nm.size).map { line(it) }
+            if (min < s) {
+                return if (i == 0) Now("Скоро уроки", nm[0], "1 урок в ${fmt(s)}", rest)
+                else Now("Перемена · дальше", nm[i], "${i + 1} урок в ${fmt(s)}", rest)
+            }
+            if (min < e) return Now("${i + 1} урок", nm[i], "до ${fmt(e)}", rest)
+        }
+        return Now("Готово", "Уроки закончились 🎉", "Пора к коту 🐱", emptyList())
+    }
+
+    // Когда в следующий раз надо обновить виджет (по МСК)
+    fun nextTick(c: Context): Long {
+        val cal = nowMsk()
+        val min = minOf(cal)
+        val nm = names(c, dayOf(cal))
+        var best = -1
+        for (i in nm.indices) {
+            for (t in intArrayOf(start(c, i), end(c, i))) {
+                if (t > min && (best < 0 || t < best)) best = t
+            }
+        }
+        val t = nowMsk()
+        t.set(Calendar.SECOND, 5)
+        t.set(Calendar.MILLISECOND, 0)
+        if (best >= 0) {
+            t.set(Calendar.HOUR_OF_DAY, best / 60)
+            t.set(Calendar.MINUTE, best % 60)
+        } else {
+            t.add(Calendar.DAY_OF_MONTH, 1)
+            t.set(Calendar.HOUR_OF_DAY, 0)
+            t.set(Calendar.MINUTE, 5)
+        }
+        return t.timeInMillis
     }
 }

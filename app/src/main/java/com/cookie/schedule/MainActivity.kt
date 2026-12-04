@@ -2,95 +2,120 @@ package com.cookie.schedule
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import java.util.Calendar
 
 class MainActivity : Activity() {
-    private var items: List<Ev> = emptyList()
+    private var day = 1
+    private var names: MutableList<String> = mutableListOf()
     private lateinit var adapter: BaseAdapter
+    private val tabs = ArrayList<TextView>()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private fun pill(t: String, fill: Int = 0x33FFFFFF): TextView {
+        val v = TextView(this)
+        v.text = t
+        v.setTextColor(Color.WHITE)
+        v.textSize = 14f
+        v.gravity = Gravity.CENTER
+        v.setPadding(dp(12), dp(8), dp(12), dp(8))
+        val g = GradientDrawable()
+        g.setColor(fill)
+        g.cornerRadius = dp(20).toFloat()
+        v.background = g
+        return v
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        day = Store.dayOf(Store.nowMsk())
+
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(0xFFFFF8EC.toInt())
-        root.setPadding(dp(16), dp(32), dp(16), dp(16))
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF2E1A5E.toInt(), 0xFF0B1026.toInt())
+        )
+        root.setPadding(dp(14), dp(30), dp(14), dp(14))
 
         val head = LinearLayout(this)
         head.gravity = Gravity.CENTER_VERTICAL
+        val cat = ImageView(this)
+        cat.setImageResource(R.drawable.cookie_cat)
+        head.addView(cat, LinearLayout.LayoutParams(dp(56), dp(56)))
         val title = TextView(this)
-        title.text = "🐱 Куки-Расписание"
+        title.text = "Куки-Расписание"
         title.textSize = 22f
-        title.setTextColor(0xFF5A3E2B.toInt())
+        title.setTextColor(Color.WHITE)
+        title.setTypeface(null, Typeface.BOLD)
+        title.setPadding(dp(8), 0, 0, 0)
         head.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val widgetBtn = Button(this)
-        widgetBtn.text = "Виджет"
-        widgetBtn.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        head.addView(widgetBtn)
+        root.addView(head)
+
+        val btns = LinearLayout(this)
+        val bellsBtn = pill("⏰ Звонки")
+        bellsBtn.setOnClickListener { showBells() }
+        val widBtn = pill("🎨 Виджет")
+        widBtn.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        val lp1 = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        lp1.setMargins(0, dp(10), dp(4), dp(10))
+        val lp2 = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        lp2.setMargins(dp(4), dp(10), 0, dp(10))
+        btns.addView(bellsBtn, lp1)
+        btns.addView(widBtn, lp2)
+        root.addView(btns)
+
+        val row = LinearLayout(this)
+        Store.DAYS.forEachIndexed { i, d ->
+            val t = pill(d)
+            t.setPadding(0, dp(8), 0, dp(8))
+            t.setOnClickListener { day = i + 1; reload() }
+            tabs.add(t)
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            lp.setMargins(dp(2), 0, dp(2), dp(10))
+            row.addView(t, lp)
+        }
+        root.addView(row)
 
         val list = ListView(this)
         list.divider = ColorDrawable(Color.TRANSPARENT)
         list.dividerHeight = dp(8)
         adapter = object : BaseAdapter() {
-            override fun getCount() = items.size
-            override fun getItem(i: Int): Any = items[i]
-            override fun getItemId(i: Int): Long = items[i].id
+            override fun getCount() = names.size
+            override fun getItem(i: Int): Any = names[i]
+            override fun getItemId(i: Int): Long = i.toLong()
             override fun getView(i: Int, v: View?, p: ViewGroup?): View {
-                val e = items[i]
-                val tv = TextView(this@MainActivity)
-                tv.text = "${e.icon}  ${e.title}\n${e.date.substring(8)}.${e.date.substring(5, 7)}  ${e.time}"
+                val s = Store.fmt(Store.start(this@MainActivity, i))
+                val e = Store.fmt(Store.end(this@MainActivity, i))
+                val tv = pill("${i + 1}. ${names[i]}\n$s–$e", 0x22FFFFFF)
+                tv.gravity = Gravity.START
                 tv.textSize = 16f
-                tv.setTextColor(if (e.done) 0xFF9A8A7A.toInt() else 0xFF5A3E2B.toInt())
                 tv.setPadding(dp(16), dp(12), dp(16), dp(12))
-                val bg = GradientDrawable()
-                bg.setColor(0xFFFFE8BF.toInt())
-                bg.cornerRadius = dp(18).toFloat()
-                tv.background = bg
-                if (e.done) tv.paintFlags = tv.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                 return tv
             }
         }
         list.adapter = adapter
-        list.setOnItemClickListener { _, _, i, _ ->
-            val e = items[i]
-            Store.save(this, items.map { if (it.id == e.id) it.copy(done = !it.done) else it })
-            reload()
-        }
-        list.setOnItemLongClickListener { _, _, i, _ ->
-            val e = items[i]
-            AlertDialog.Builder(this).setTitle("Удалить «${e.title}»?")
-                .setPositiveButton("Удалить") { _, _ ->
-                    Store.save(this, items.filter { it.id != e.id })
-                    reload()
-                }
-                .setNegativeButton("Отмена", null).show()
-            true
-        }
-
-        val add = Button(this)
-        add.text = "+ Событие"
-        add.setOnClickListener { addEvent() }
-
-        root.addView(head)
+        list.setOnItemClickListener { _, _, i, _ -> editLesson(i) }
         root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val add = pill("+ Урок", 0x55FFFFFF)
+        add.setOnClickListener { addLesson() }
         root.addView(add)
         setContentView(root)
     }
@@ -101,42 +126,83 @@ class MainActivity : Activity() {
     }
 
     private fun reload() {
-        items = Store.events(this)
+        names = Store.names(this, day)
         adapter.notifyDataSetChanged()
+        tabs.forEachIndexed { i, t ->
+            val sel = i + 1 == day
+            (t.background as GradientDrawable).setColor(if (sel) 0x99FFFFFF.toInt() else 0x33FFFFFF)
+            t.setTextColor(if (sel) 0xFF2E1A5E.toInt() else Color.WHITE)
+        }
         CookieWidget.refreshAll(this)
     }
 
-    private fun addEvent() {
-        val input = EditText(this)
-        input.hint = "Название"
-        AlertDialog.Builder(this).setTitle("Новое событие").setView(input)
-            .setPositiveButton("Дальше") { _, _ -> pickDate(input.text.toString().trim()) }
+    private fun save() {
+        Store.setNames(this, day, names)
+        reload()
+    }
+
+    private fun editLesson(i: Int) {
+        val et = EditText(this)
+        et.setText(names[i])
+        AlertDialog.Builder(this).setTitle("${i + 1} урок").setView(et)
+            .setPositiveButton("Сохранить") { _, _ ->
+                names[i] = et.text.toString().trim().ifEmpty { "Окно" }
+                save()
+            }
+            .setNeutralButton("Удалить") { _, _ ->
+                names.removeAt(i)
+                save()
+            }
             .setNegativeButton("Отмена", null).show()
     }
 
-    private fun pickDate(title: String) {
-        if (title.isEmpty()) return
-        val c = Calendar.getInstance()
-        DatePickerDialog(
-            this,
-            { _, y, m, d -> pickTime(title, String.format("%04d-%02d-%02d", y, m + 1, d)) },
-            c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)
-        ).show()
+    private fun addLesson() {
+        val et = EditText(this)
+        et.hint = "Например: Математика"
+        AlertDialog.Builder(this).setTitle("Новый урок").setView(et)
+            .setPositiveButton("Добавить") { _, _ ->
+                names.add(et.text.toString().trim().ifEmpty { "Окно" })
+                save()
+            }
+            .setNegativeButton("Отмена", null).show()
     }
 
-    private fun pickTime(title: String, date: String) {
-        TimePickerDialog(
-            this,
-            { _, h, mi -> pickIcon(title, date, String.format("%02d:%02d", h, mi)) },
-            9, 0, true
-        ).show()
+    private fun showBells() {
+        val items = arrayOf(
+            "Начало 1 урока: ${Store.fmt(Store.start(this, 0))}",
+            "Длина урока: ${Store.getInt(this, "len", 45)} мин",
+            "Перемена: ${Store.getInt(this, "brk", 10)} мин"
+        )
+        AlertDialog.Builder(this).setTitle("Звонки (время МСК)").setItems(items) { _, i ->
+            when (i) {
+                0 -> {
+                    val s = Store.start(this, 0)
+                    TimePickerDialog(this, { _, h, mi ->
+                        Store.putInt(this, "start", h * 60 + mi)
+                        bellsDone()
+                    }, s / 60, s % 60, true).show()
+                }
+                1 -> askNum("Длина урока, мин", "len", 45)
+                else -> askNum("Перемена, мин", "brk", 10)
+            }
+        }.setNegativeButton("Закрыть", null).show()
     }
 
-    private fun pickIcon(title: String, date: String, time: String) {
-        val icons = arrayOf("🍪", "🥐", "☕", "🧁", "🐱")
-        AlertDialog.Builder(this).setTitle("Иконка").setItems(icons) { _, i ->
-            Store.save(this, items + Ev(System.currentTimeMillis(), title, date, time, icons[i], false))
-            reload()
-        }.show()
+    private fun askNum(title: String, key: String, def: Int) {
+        val et = EditText(this)
+        et.inputType = InputType.TYPE_CLASS_NUMBER
+        et.setText(Store.getInt(this, key, def).toString())
+        AlertDialog.Builder(this).setTitle(title).setView(et)
+            .setPositiveButton("OK") { _, _ ->
+                val v = et.text.toString().toIntOrNull()
+                if (v != null && v in 1..180) Store.putInt(this, key, v)
+                bellsDone()
+            }
+            .setNegativeButton("Отмена", null).show()
+    }
+
+    private fun bellsDone() {
+        reload()
+        showBells()
     }
 }
