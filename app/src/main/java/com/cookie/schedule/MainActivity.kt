@@ -46,6 +46,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xFF21103F.toInt()
+        window.navigationBarColor = 0xFF09051A.toInt()
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
         day = Store.dayOf(Store.nowMsk())
 
         val root = LinearLayout(this)
