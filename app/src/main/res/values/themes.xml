@@ -1,21 +1,13 @@
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#B58CFF</item>
-        <item name="android:statusBarColor">#21103F</item>
-        <item name="android:navigationBarColor">#09051A</item>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#C084FC</item>
+        <item name="android:windowBackground">#0C071A</item>
+        <item name="android:statusBarColor">#190B35</item>
+        <item name="android:navigationBarColor">#08051B</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:alertDialogTheme">@style/PurpleDialogTheme</item>
-    </style>
-    <style name="PurpleDialogTheme" parent="android:Theme.Material.Light.Dialog.Alert">
-        <item name="android:colorAccent">#8B5CF6</item>
-        <item name="android:windowBackground">@drawable/dialog_background</item>
-        <item name="android:buttonBarPositiveButtonStyle">@style/DialogButton</item>
-        <item name="android:buttonBarNegativeButtonStyle">@style/DialogButton</item>
-        <item name="android:buttonBarNeutralButtonStyle">@style/DialogButton</item>
-    </style>
-    <style name="DialogButton" parent="android:Widget.Material.Button.Borderless">
-        <item name="android:textColor">#6D28D9</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
     <style name="WText">
         <item name="android:layout_width">match_parent</item>
