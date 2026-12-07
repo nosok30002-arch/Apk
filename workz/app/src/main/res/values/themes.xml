@@ -1,0 +1,28 @@
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#C084FC</item>
+        <item name="android:windowBackground">#0C071A</item>
+        <item name="android:statusBarColor">#190B35</item>
+        <item name="android:navigationBarColor">#08051B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="WText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:shadowColor">#80000000</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+    <style name="WLine" parent="WText">
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:visibility">gone</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>
